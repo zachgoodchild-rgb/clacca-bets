@@ -1,0 +1,14 @@
+rules_version = '2';
+
+// Paste into Firebase console → Firestore Database → Rules, then Publish.
+// Anyone with the site link can read and write Clacca data (there are no logins), but nothing else in the database.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /clacca_gameweeks/{gameweekId} {
+      allow read, write: if true;
+    }
+    match /clacca_meta/{docId} {
+      allow read, write: if true;
+    }
+  }
+}

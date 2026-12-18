@@ -39,5 +39,5 @@ window.Clacca = window.Clacca || {};
     return { id: 'seed-2627-gw' + (i + 1), number: i + 1, date, type, placer: '', picks };
   });
 
-  C.store.applySeed({ season: '2026/27', gameweeks });
+  C.store.registerSeed({ season: '2026/27', gameweeks });
 })(window.Clacca);

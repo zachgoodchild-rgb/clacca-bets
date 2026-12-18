@@ -130,7 +130,7 @@
         '<div class="hero-grid">' + tile('Next to place the bet', playerTag(next), 'Then ' + esc(rotationFrom(next)[1])) +
         tile('Stake', odds.formatMoney(data.settings.stake)) +
         tile('Min odds per pick', data.settings.minDecimal.toFixed(2) + '+', 'decimal (2/5 or longer)') + '</div>' +
-        '<div class="actions"><a class="btn primary" href="#/gameweeks?new=1">Start ' +
+        '<div class="actions"><a class="btn primary" href="#/admin">Start ' +
         esc(data.settings.currentSeason) + ' GW' + store.nextNumber(data.settings.currentSeason) + '</a></div></section>';
     }
 
@@ -158,23 +158,9 @@
       hero + summary + '<div class="two-col">' + lb + rotationHtml + '</div>';
   }
 
-  function viewGameweeks(params) {
+  function viewGameweeks() {
     const data = store.get();
     const res = stats.compute(data, ui.season);
-    const showForm = params.get('new') === '1';
-    const season = data.settings.currentSeason;
-
-    const form = '<section class="card' + (showForm ? ' highlight' : '') + '" id="new-gw"><h3>Start a new gameweek</h3>' +
-      '<form data-form="new-gameweek" class="grid-form">' +
-      '<label>Season<input name="season" value="' + esc(season) + '" required></label>' +
-      '<label>Gameweek #<input name="number" type="number" min="1" value="' + store.nextNumber(season) + '" required></label>' +
-      '<label>Type<select name="type"><option value="weekend">Weekend</option><option value="midweek">Midweek</option></select></label>' +
-      '<label>Date<input name="date" type="date" value="' + esc(store.todayISO()) + '" required></label>' +
-      '<label>Placing the bet<select name="placer">' + data.settings.players.map((p) =>
-        '<option' + (p === store.nextPlacer() ? ' selected' : '') + '>' + esc(p) + '</option>').join('') + '</select></label>' +
-      '<label>Stake (£)<input name="stake" type="number" min="0" step="0.01" value="' + esc(data.settings.stake) + '" required></label>' +
-      '<div class="form-actions"><button class="btn primary" type="submit">Create gameweek</button></div>' +
-      '</form></section>';
 
     const rows = res.gameweeks.slice().reverse().map((gw) => {
       const s = res.summaries[gw.id];
@@ -191,9 +177,38 @@
 
     const list = '<section class="card"><h3>All gameweeks</h3>' + (rows
       ? '<div class="table-wrap"><table class="table"><thead><tr><th>Gameweek</th><th>Date</th><th>Placer</th><th>Picks</th><th>Odds</th><th>Return</th><th>Status</th><th>Busted by</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-      : '<p class="empty">No gameweeks yet for this season. Start one above.</p>') + '</section>';
+      : '<p class="empty">No gameweeks yet for this season. Start one from the <a href="#/admin">Admin</a> tab.</p>') + '</section>';
 
-    return '<div class="page-head"><h2>Gameweeks</h2>' + seasonSelect() + '</div>' + form + list;
+    return '<div class="page-head"><h2>Gameweeks</h2>' + seasonSelect() + '</div>' + list;
+  }
+
+  function viewAdmin() {
+    const data = store.get();
+    const season = data.settings.currentSeason;
+    const active = activeGameweek();
+
+    const live = active
+      ? '<section class="card notice"><strong>' + esc(gwTitle(active)) + ' is live.</strong> ' +
+        '<a href="#/gameweek/' + esc(active.id) + '">Open it</a> to collect picks and settle results. You can still start another gameweek below if you need to.</section>'
+      : '';
+
+    const form = '<section class="card" id="new-gw"><h3>Start a new gameweek</h3>' +
+      '<p class="muted small">Once you create it, the gameweek goes live for everyone who opens the site' +
+      (store.isShared() ? '.' : ' on <strong>this device</strong> only – connect Firebase to share it (see Settings).') + '</p>' +
+      '<form data-form="new-gameweek" class="grid-form">' +
+      '<label>Season<input name="season" value="' + esc(season) + '" required></label>' +
+      '<label>Gameweek #<input name="number" type="number" min="1" value="' + store.nextNumber(season) + '" required></label>' +
+      '<label>Type<select name="type"><option value="weekend">Weekend</option><option value="midweek">Midweek</option></select></label>' +
+      '<label>Date<input name="date" type="date" value="' + esc(store.todayISO()) + '" required></label>' +
+      '<label>Placing the bet<select name="placer">' + placerOptions(store.nextPlacer(), false) + '</select></label>' +
+      '<label>Stake (£)<input name="stake" type="number" min="0" step="0.01" value="' + esc(data.settings.stake) + '" required></label>' +
+      '<div class="form-actions"><button class="btn primary" type="submit">Start gameweek</button></div>' +
+      '</form></section>';
+
+    return '<div class="page-head"><h2>Admin</h2></div>' + live + form +
+      '<section class="card"><h3>Other admin tasks</h3><ul class="plain-list">' +
+      '<li>Edit or delete a gameweek from the bottom of its page (via <a href="#/gameweeks">Gameweeks</a>).</li>' +
+      '<li>Change the stake, minimum odds and season, and back up the data, in <a href="#/settings">Settings</a>.</li></ul></section>';
   }
 
   function fmtKickoff(v) {
@@ -447,27 +462,48 @@
       '<label>First placer (used only when there are no gameweeks)<select name="firstPlacer">' + s.players.map((p) => '<option' + (p === s.firstPlacer ? ' selected' : '') + '>' + esc(p) + '</option>').join('') + '</select></label>' +
       '<div class="form-actions"><button class="btn primary" type="submit">Save settings</button></div></form>' +
       '<p class="muted small">Players: ' + s.players.map(esc).join(', ') + '. The placer rotates alphabetically after each gameweek.</p></section>' +
-      '<section class="card"><h3>Your data</h3><p class="muted">Everything is saved in this browser. Export a backup regularly, and share the file so others can import it.</p>' +
+      '<section class="card"><h3>Your data</h3>' +
+      (store.isShared()
+        ? '<p class="muted">Connected to the shared Firebase database: gameweeks and picks sync live to everyone who opens the site. Exporting a backup now and then is still a good idea.</p>'
+        : '<p class="muted"><strong>Not shared yet:</strong> data is only saved in this browser, so other people and devices can\'t see it. Paste your Firebase config into <code>js/firebase-config.js</code> to share it (see the README).</p>') +
       '<div class="actions"><button class="btn" data-action="export">⬇ Export backup (JSON)</button>' +
       '<label class="btn">⬆ Import backup<input type="file" accept="application/json,.json" data-change="import" hidden></label>' +
       '<button class="btn danger" data-action="reset">Reset all data</button></div></section>';
   }
 
+  function renderSyncStatus() {
+    const el = document.getElementById('sync-status');
+    if (!el) return;
+    const s = store.syncStatus();
+    const label = {
+      live: 'Live – synced', connecting: 'Connecting…', offline: 'Offline – will sync',
+      error: 'Sync problem', local: 'This device only'
+    }[s];
+    el.className = 'sync-status sync-' + s;
+    el.textContent = label;
+    el.title = s === 'local' ? 'Data is only saved in this browser. Set up Firebase to share it.' : '';
+  }
+
   // ---------- routing ----------
   function render() {
+    renderSyncStatus();
     const hash = location.hash || '#/dashboard';
-    const [path, query] = hash.slice(1).split('?');
-    const params = new URLSearchParams(query || '');
+    const path = hash.slice(1).split('?')[0];
     const parts = path.split('/').filter(Boolean);
     const route = parts[0] || 'dashboard';
     let html;
-    switch (route) {
-      case 'gameweeks': html = viewGameweeks(params); break;
-      case 'gameweek': html = viewGameweek(parts[1]); break;
-      case 'leaderboard': html = viewLeaderboard(); break;
-      case 'stats': html = viewStats(); break;
-      case 'settings': html = viewSettings(); break;
-      default: html = viewDashboard();
+    if (!store.isReady()) {
+      html = '<section class="card"><p class="empty">Loading the latest Clacca data…</p></section>';
+    } else {
+      switch (route) {
+        case 'gameweeks': html = viewGameweeks(); break;
+        case 'gameweek': html = viewGameweek(parts[1]); break;
+        case 'leaderboard': html = viewLeaderboard(); break;
+        case 'stats': html = viewStats(); break;
+        case 'admin': html = viewAdmin(); break;
+        case 'settings': html = viewSettings(); break;
+        default: html = viewDashboard();
+      }
     }
     app.innerHTML = html;
     document.querySelectorAll('.tabs a').forEach((a) => {
@@ -475,15 +511,63 @@
       a.classList.toggle('active', r === route || (r === 'gameweeks' && route === 'gameweek'));
     });
     app.querySelectorAll('[data-input="odds"]').forEach(updateOddsHint);
-    if (params.get('new') === '1') {
-      const el = document.getElementById('new-gw');
-      if (el) el.scrollIntoView({ block: 'start' });
+  }
+
+  function formKey(form) {
+    return [form.dataset.form, form.dataset.gw || '', form.dataset.player || ''].join('|');
+  }
+
+  // Keeps half-typed forms intact when someone else's change arrives and the page redraws.
+  function captureForms() {
+    const saved = {};
+    app.querySelectorAll('form[data-form]').forEach((form) => {
+      const fields = {};
+      let dirty = false;
+      Array.from(form.elements).forEach((el) => {
+        if (!el.name || el.type === 'file') return;
+        fields[el.name] = el.value;
+        const original = el.tagName === 'SELECT'
+          ? Array.from(el.options).find((o) => o.defaultSelected)
+          : null;
+        if (el.tagName === 'SELECT' ? (original ? original.value : el.options[0] && el.options[0].value) !== el.value : el.value !== el.defaultValue) dirty = true;
+      });
+      if (dirty) saved[formKey(form)] = fields;
+    });
+    const active = document.activeElement;
+    let focus = null;
+    if (active && active.form && active.form.dataset.form && active.name) {
+      focus = { key: formKey(active.form), name: active.name, start: active.selectionStart, end: active.selectionEnd };
     }
+    return { saved, focus };
+  }
+
+  function restoreForms(state) {
+    app.querySelectorAll('form[data-form]').forEach((form) => {
+      const key = formKey(form);
+      const fields = state.saved[key];
+      if (fields) {
+        Object.keys(fields).forEach((name) => {
+          const el = form.elements[name];
+          if (el && el.value !== fields[name]) el.value = fields[name];
+        });
+        const oddsInput = form.querySelector('[data-input="odds"]');
+        if (oddsInput) updateOddsHint(oddsInput);
+      }
+      if (state.focus && state.focus.key === key) {
+        const el = form.elements[state.focus.name];
+        if (el) {
+          el.focus({ preventScroll: true });
+          try { if (state.focus.start != null) el.setSelectionRange(state.focus.start, state.focus.end); } catch (e) { /* not a text field */ }
+        }
+      }
+    });
   }
 
   function rerender() {
     const scroll = window.scrollY;
+    const state = captureForms();
     render();
+    restoreForms(state);
     window.scrollTo(0, scroll);
   }
 
@@ -548,8 +632,8 @@
       const fields = gameweekFields(fd);
       const clash = store.get().gameweeks.find((g) => g.season === fields.season && g.number === fields.number);
       if (clash && !confirm(gwTitle(clash) + ' already exists for ' + fields.season + '. Create another anyway?')) return;
-      const gw = store.createGameweek(fields);
-      toast(gwTitle(gw) + ' created – ' + gw.placer + ' is placing it');
+      const { gw } = store.createGameweek(fields);
+      toast(gwTitle(gw) + ' is live – ' + gw.placer + ' is placing it');
       location.hash = '#/gameweek/' + gw.id;
     } else if (type === 'edit-gameweek') {
       store.updateGameweek(form.dataset.gw, Object.assign(gameweekFields(fd), { notes: String(fd.get('notes') || '') }));
@@ -565,13 +649,19 @@
       const key = form.dataset.gw + ':' + player;
       ui.editing.delete(key);
       ui.justSaved = key;
+      const selection = String(fd.get('selection')).trim();
       store.setPick(form.dataset.gw, player, {
-        selection: String(fd.get('selection')).trim(),
+        selection,
         match: String(fd.get('match') || '').trim(),
         kickoff: String(fd.get('kickoff') || ''),
         justification: String(fd.get('justification') || '').trim(),
         oddsText: parsed.text,
         decimal: parsed.decimal
+      }).then(() => {
+        toast('✓ ' + player + "'s pick saved – " + selection + ' @ ' + parsed.text);
+      }).catch(() => {
+        if (ui.justSaved === key) ui.justSaved = null;
+        rerender();
       });
       const row = app.querySelector('[data-pick="' + CSS.escape(key) + '"]');
       if (row) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -585,7 +675,6 @@
           if (badge) badge.remove();
         }
       }, 4000);
-      toast('✓ ' + player + "'s pick saved – " + String(fd.get('selection')).trim() + ' @ ' + parsed.text);
     } else if (type === 'settings') {
       store.updateSettings({
         currentSeason: String(fd.get('currentSeason')).trim(),
@@ -611,10 +700,9 @@
       const reader = new FileReader();
       reader.onload = () => {
         try {
-          if (!confirm('Importing replaces all data in this browser. Continue?')) return;
-          store.importJSON(reader.result);
+          if (!confirm('Importing replaces all data' + (store.isShared() ? ' for everyone' : ' in this browser') + '. Continue?')) return;
+          store.importJSON(reader.result).then(() => toast('Backup imported'));
           ui.season = store.get().settings.currentSeason;
-          toast('Backup imported');
         } catch (err) {
           alert('Import failed: ' + err.message);
         }
@@ -649,8 +737,7 @@
         break;
       case 'settle-all': {
         const g = store.findGameweek(gw);
-        Object.keys(g.picks).forEach((p) => { if (g.picks[p].result === 'pending') g.picks[p].result = 'won'; });
-        store.updateGameweek(gw, {});
+        Object.keys(g.picks).forEach((p) => { if (g.picks[p].result === 'pending') store.setResult(gw, p, 'won'); });
         break;
       }
       case 'copy-gw':
@@ -682,7 +769,7 @@
         break;
       }
       case 'reset':
-        if (confirm('Delete ALL Clacca data in this browser? Export a backup first!') && confirm('Really sure?')) {
+        if (confirm('Delete ALL Clacca data' + (store.isShared() ? ' for everyone' : ' in this browser') + '? Export a backup first!') && confirm('Really sure?')) {
           store.reset();
           ui.season = store.get().settings.currentSeason;
           toast('All data cleared');
@@ -692,6 +779,7 @@
   });
 
   store.onChange(rerender);
+  store.onError(() => toast("⚠ Couldn't save to the shared database – check your connection and try again"));
   window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
   render();
 })(window.Clacca);

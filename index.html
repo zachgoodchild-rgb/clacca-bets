@@ -20,8 +20,10 @@
       <a href="#/gameweeks" data-route="gameweeks">Gameweeks</a>
       <a href="#/leaderboard" data-route="leaderboard">Leaderboard</a>
       <a href="#/stats" data-route="stats">Stats</a>
+      <a href="#/admin" data-route="admin">Admin</a>
       <a href="#/settings" data-route="settings">Settings</a>
     </nav>
+    <span id="sync-status" class="sync-status" role="status"></span>
   </header>
 
   <main id="app" tabindex="-1"></main>
@@ -29,6 +31,9 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="js/odds.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
   <script src="js/store.js"></script>
   <script src="js/seed.js"></script>
   <script src="js/stats.js"></script>
